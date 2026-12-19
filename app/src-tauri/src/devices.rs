@@ -20,6 +20,8 @@ pub struct Device {
     pub password: String, // пустой при list, непустой только при get-one (пока не нужен)
     pub cloud: String,
     pub note: String,
+    #[serde(rename = "group")]
+    pub group_name: String,
     pub created_at: i64,
 }
 
@@ -36,6 +38,8 @@ pub struct DeviceInput {
     pub password: String,
     #[serde(default)]
     pub note: String,
+    #[serde(default, rename = "group")]
+    pub group_name: String,
 }
 
 fn default_port() -> i64 { 80 }
@@ -52,11 +56,12 @@ fn row_to_device(r: &Row) -> rusqlite::Result<Device> {
         password: String::new(), // наружу не отдаём
         cloud: r.get(6)?,
         note: r.get(7)?,
-        created_at: r.get(8)?,
+        group_name: r.get(8)?,
+        created_at: r.get(9)?,
     })
 }
 
-const SELECT: &str = "SELECT id, title, serial, host, port, login, cloud, note, created_at FROM devices";
+const SELECT: &str = "SELECT id, title, serial, host, port, login, cloud, note, group_name, created_at FROM devices";
 
 fn validate(i: &DeviceInput) -> Result<(), String> {
     let title = i.title.trim();
@@ -86,11 +91,11 @@ pub fn add_device(db: State<'_, Db>, input: DeviceInput) -> Result<Device, Strin
     let id = db::with(&db, |c| {
         c.execute(
             // cloud='easy4ip' по умолчанию; при первом успешном sidecar туннель сам перепишет на 'dmss'
-            "INSERT INTO devices(title, serial, host, port, login, password, cloud, note, created_at)
-             VALUES(?,?,?,?,?,?,'easy4ip',?,?)",
+            "INSERT INTO devices(title, serial, host, port, login, password, cloud, note, group_name, created_at)
+             VALUES(?,?,?,?,?,?,'easy4ip',?,?,?)",
             params![
                 input.title.trim(), input.serial.trim(), input.host.trim(),
-                input.port, input.login.trim(), input.password, input.note, now
+                input.port, input.login.trim(), input.password, input.note, input.group_name.trim(), now
             ],
         )?;
         Ok(c.last_insert_rowid())
@@ -106,18 +111,18 @@ pub fn update_device(db: State<'_, Db>, id: i64, input: DeviceInput) -> Result<D
     db::with(&db, |c| {
         let n = if input.password.is_empty() {
             c.execute(
-                "UPDATE devices SET title=?, serial=?, host=?, port=?, login=?, note=? WHERE id=?",
+                "UPDATE devices SET title=?, serial=?, host=?, port=?, login=?, note=?, group_name=? WHERE id=?",
                 params![
                     input.title.trim(), input.serial.trim(), input.host.trim(),
-                    input.port, input.login.trim(), input.note, id
+                    input.port, input.login.trim(), input.note, input.group_name.trim(), id
                 ],
             )?
         } else {
             c.execute(
-                "UPDATE devices SET title=?, serial=?, host=?, port=?, login=?, password=?, note=? WHERE id=?",
+                "UPDATE devices SET title=?, serial=?, host=?, port=?, login=?, password=?, note=?, group_name=? WHERE id=?",
                 params![
                     input.title.trim(), input.serial.trim(), input.host.trim(),
-                    input.port, input.login.trim(), input.password, input.note, id
+                    input.port, input.login.trim(), input.password, input.note, input.group_name.trim(), id
                 ],
             )?
         };
@@ -157,6 +162,26 @@ pub async fn export_devices(db: State<'_, Db>, path: String) -> Result<usize, St
     })).map_err(|e| format!("ошибка сериализации: {e}"))?;
     tokio::fs::write(&path, json).await.map_err(|e| format!("не записать {path}: {e}"))?;
     Ok(list.len())
+}
+
+/// Поиск Dahua в LAN: broadcast DHIP ~5 секунд. Возвращает кандидатов (serial/name/ip/mac).
+/// Пароль задаётся вручную в форме — получать его по discovery нечем.
+#[tauri::command]
+pub async fn discover_lan() -> Result<Vec<crate::discover::Found>, String> {
+    // блокирующий UDP-loop — в отдельный поток, чтобы не вешать async-рантайм
+    tokio::task::spawn_blocking(crate::discover::search)
+        .await
+        .map_err(|e| format!("поток поиска упал: {e}"))
+}
+
+/// Список непустых групп из devices — для автокомплита в форме и фильтра в списке.
+#[tauri::command]
+pub fn list_groups(db: State<'_, Db>) -> Result<Vec<String>, String> {
+    db::with(&db, |c| {
+        let mut st = c.prepare("SELECT DISTINCT group_name FROM devices WHERE group_name != '' ORDER BY group_name")?;
+        let rows = st.query_map([], |r| r.get::<_, String>(0))?.collect::<Result<Vec<_>, _>>()?;
+        Ok(rows)
+    })
 }
 
 /// Серийник и облако всех сохранённых устройств — для цикла статуса.
@@ -200,7 +225,7 @@ mod tests {
         DeviceInput {
             title: title.into(), serial: serial.into(),
             host: String::new(), port: 80, login: "admin".into(), password: "x".into(),
-            note: String::new(),
+            note: String::new(), group_name: String::new(),
         }
     }
 

@@ -22,8 +22,9 @@ use tokio::time::timeout;
 const HEADER_LIMIT: usize = 64 * 1024;
 /// Больше — не инжектим (слишком жирный HTML, лучше отдать как есть)
 const HTML_INJECT_LIMIT: usize = 2 * 1024 * 1024;
-/// Макс параллельных HTTP-соединений, чтобы фронт не завалил устройство
-const MAX_CONNS: usize = 16;
+/// Макс параллельных HTTP-соединений. Dahua 2024+ грузит ~20 файлов параллельно;
+/// при 16 часть страниц упирается в очередь и загружается рывками. 32 даёт запас.
+const MAX_CONNS: usize = 32;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 const HEADER_TIMEOUT: Duration = Duration::from_secs(10);
 const IDLE_TIMEOUT: Duration = Duration::from_secs(60);

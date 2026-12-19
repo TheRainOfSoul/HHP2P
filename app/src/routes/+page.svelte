@@ -3,7 +3,7 @@
   import { goto } from "$app/navigation";
   import type { UnlistenFn } from "@tauri-apps/api/event";
   import { open as openDialog, save as saveDialog, message as showMessage } from "@tauri-apps/plugin-dialog";
-  import { api, platform, onStatusChanged, type Device, type StatusMap, type ImportReport } from "$lib/api";
+  import { api, platform, onStatusChanged, type Device, type StatusMap, type ImportReport, type DiscoveredDevice } from "$lib/api";
   import { theme, setTheme } from "$lib/theme.svelte";
   import DeviceForm from "$lib/DeviceForm.svelte";
 
@@ -17,6 +17,7 @@
 
   let search = $state("");
   let filter = $state<"all" | "online" | "offline">("all");
+  let groupFilter = $state<string>("");  // пустая = «все группы»
 
   // Пароли подгружаются лениво: при первом раскрытии глаза или копировании.
   let passwords = $state<Record<number, string>>({});
@@ -50,15 +51,26 @@
     }
   }
 
+  const groups = $derived.by(() => {
+    const s = new Set<string>();
+    for (const d of devices) {
+      const g = (d.group ?? "").trim();
+      if (g) s.add(g);
+    }
+    return Array.from(s).sort((a, b) => a.localeCompare(b, "ru"));
+  });
+
   const visible = $derived.by(() => {
     const q = search.trim().toLowerCase();
     return devices.filter((d) => {
       if (filter === "online" && statuses[d.id]?.online !== true) return false;
       if (filter === "offline" && statuses[d.id]?.online !== false) return false;
+      if (groupFilter && (d.group ?? "") !== groupFilter) return false;
       if (!q) return true;
       return d.title.toLowerCase().includes(q)
         || d.serial.toLowerCase().includes(q)
         || (d.note ?? "").toLowerCase().includes(q)
+        || (d.group ?? "").toLowerCase().includes(q)
         || d.host.toLowerCase().includes(q);
     });
   });
@@ -118,6 +130,57 @@
 
   let importBusy = $state(false);
   let importReport = $state<ImportReport | null>(null);
+
+  // LAN-поиск: модалка + состояние запуска, список кандидатов, галочки выбора, целевая группа.
+  let discoverOpen = $state(false);
+  let discoverBusy = $state(false);
+  let discoverResults = $state<DiscoveredDevice[]>([]);
+  let discoverChosen = $state<Record<string, boolean>>({});
+  let discoverGroup = $state("");
+  let discoverError = $state("");
+
+  async function startDiscover() {
+    if (discoverBusy) return;
+    discoverOpen = true;
+    discoverBusy = true;
+    discoverResults = [];
+    discoverChosen = {};
+    discoverError = "";
+    try {
+      const r = await api.discoverLan();
+      // фильтруем уже заведённые серийники — не предлагаем дубли
+      const known = new Set(devices.map((d) => d.serial.toUpperCase()));
+      discoverResults = r.filter((x) => x.serial && !known.has(x.serial.toUpperCase()));
+      for (const x of discoverResults) discoverChosen[x.serial] = true;
+    } catch (e) {
+      discoverError = String(e);
+    } finally {
+      discoverBusy = false;
+    }
+  }
+
+  async function addChosen() {
+    const picked = discoverResults.filter((x) => discoverChosen[x.serial]);
+    if (picked.length === 0) { discoverOpen = false; return; }
+    let added = 0;
+    const errors: string[] = [];
+    for (const x of picked) {
+      try {
+        const title = x.name || x.model || x.serial;
+        await api.addDevice({ title, serial: x.serial, password: "", group: discoverGroup.trim(), note: x.ip ? `LAN: ${x.ip}` : "" });
+        added++;
+      } catch (e) {
+        errors.push(`${x.serial}: ${String(e)}`);
+      }
+    }
+    await reload();
+    discoverOpen = false;
+    if (errors.length) {
+      await showMessage(`Добавлено: ${added}. Ошибки:\n${errors.join("\n")}`, { title: "Поиск в сети", kind: "warning" });
+    } else {
+      await showMessage(`Добавлено устройств: ${added}. Задайте пароль через «Изменить».`, { title: "Поиск в сети" });
+    }
+  }
 
   async function openWeb(d: Device) {
     // На ПК тоже открываем как вкладку в viewer через iframe+прокси — как в HHDesk.
@@ -202,6 +265,9 @@
       {/each}
     </div>
     {#if !platform.mobile}
+      <button onclick={startDiscover} disabled={discoverBusy} title="Найти устройства Dahua в локальной сети (DHIP, ~5 сек). Через Tailscale/VPN не работает.">
+        {discoverBusy ? "Ищу…" : "Найти в сети"}
+      </button>
       <button onclick={importSmartPss} disabled={importBusy} title="Импорт списка устройств из device.xml SmartPSS Lite (пароли задаются вручную)">
         {importBusy ? "Импортирую…" : "Импорт SmartPSS"}
       </button>
@@ -218,12 +284,18 @@
     <p class="muted">Пока нет устройств. Нажмите «Добавить» и введите серийный номер.</p>
   {:else}
     <div class="toolbar">
-      <input type="search" bind:value={search} placeholder="Поиск: название, серийный, адрес, заметка" class="search" />
+      <input type="search" bind:value={search} placeholder="Поиск: название, серийный, адрес, заметка, группа" class="search" />
       <div class="seg">
         {#each [["all", `Все (${devices.length})`], ["online", `В сети (${devices.filter((d) => statuses[d.id]?.online === true).length})`], ["offline", `Не в сети (${devices.filter((d) => statuses[d.id]?.online === false).length})`]] as [m, label] (m)}
           <button class:on={filter === m} onclick={() => (filter = m as "all" | "online" | "offline")}>{label}</button>
         {/each}
       </div>
+      {#if groups.length > 0}
+        <select bind:value={groupFilter} class="group-select" title="Фильтр по группе">
+          <option value="">Все группы</option>
+          {#each groups as g (g)}<option value={g}>{g} ({devices.filter((d) => (d.group ?? "") === g).length})</option>{/each}
+        </select>
+      {/if}
     </div>
     {#if visible.length === 0}
       <p class="muted">Ничего не найдено по фильтру.</p>
@@ -284,6 +356,45 @@
   <DeviceForm device={editing} onSaved={onSaved} onCancel={() => (showForm = false)} />
 {/if}
 
+{#if discoverOpen}
+  <div class="overlay" role="dialog" aria-modal="true">
+    <div class="card discover">
+      <h2>Поиск устройств в локальной сети</h2>
+      {#if discoverBusy}
+        <p class="muted">Шлю DHIP broadcast по подсети… (~5 секунд)</p>
+      {:else if discoverError}
+        <p class="err">Ошибка: {discoverError}</p>
+      {:else if discoverResults.length === 0}
+        <p class="muted">Ничего не найдено. Проверь: ПК в той же подсети, что и устройства; broadcast не блокирован; через Tailscale/VPN поиск не работает.</p>
+      {:else}
+        <p class="muted small">Найдено новых устройств: <b>{discoverResults.length}</b>. Пароли задашь после добавления через «Изменить».</p>
+        <label class="group-row">Добавить все в группу:
+          <input bind:value={discoverGroup} maxlength="40" list="existing-groups-discover" placeholder="Необязательно" />
+          <datalist id="existing-groups-discover">
+            {#each groups as g (g)}<option value={g}></option>{/each}
+          </datalist>
+        </label>
+        <div class="discover-list">
+          {#each discoverResults as x (x.serial)}
+            <label class="discover-row">
+              <input type="checkbox" bind:checked={discoverChosen[x.serial]} />
+              <span class="mono">{x.serial}</span>
+              <span>{x.name || x.model || "—"}</span>
+              <span class="muted small">{x.ip}{x.vendor ? ` · ${x.vendor}` : ""}</span>
+            </label>
+          {/each}
+        </div>
+      {/if}
+      <div class="actions">
+        <button onclick={() => (discoverOpen = false)} disabled={discoverBusy}>Отмена</button>
+        {#if !discoverBusy && discoverResults.length > 0}
+          <button class="primary" onclick={addChosen}>Добавить выбранные</button>
+        {/if}
+      </div>
+    </div>
+  </div>
+{/if}
+
 {#if importReport}
   <div class="overlay" role="dialog" aria-modal="true">
     <div class="card">
@@ -321,6 +432,13 @@
   .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
   .seg button { border: 0; border-radius: 0; padding: 4px 10px; background: var(--card); color: var(--fg); font-size: .85rem; }
   .seg button.on { background: var(--accent); color: #fff; }
+  .group-select { padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--card); color: var(--fg); font-size: .85rem; }
+  .card.discover { width: min(600px, 92vw); max-height: 80vh; overflow: auto; }
+  .group-row { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: .9rem; color: var(--muted); }
+  .group-row input { flex: 1; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--card); color: var(--fg); }
+  .discover-list { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
+  .discover-row { display: grid; grid-template-columns: auto 1fr 1fr 1fr; gap: 10px; align-items: center; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; cursor: pointer; }
+  .discover-row:hover { background: var(--border); }
   table { width: 100%; border-collapse: collapse; }
   th, td { padding: 10px 8px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: middle; }
   th { font-size: .8rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }

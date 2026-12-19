@@ -9,7 +9,7 @@ use std::sync::Mutex;
 use rusqlite::Connection;
 use tauri::{AppHandle, Manager};
 
-const CURRENT: i64 = 1;
+const CURRENT: i64 = 2;
 
 pub struct Db(pub Mutex<Connection>);
 
@@ -50,6 +50,15 @@ fn migrate(conn: &Connection) -> Result<(), String> {
             "#,
         )
         .map_err(|e| format!("миграция 1: {e}"))?;
+    }
+    if v < 2 {
+        conn.execute_batch(
+            r#"
+            ALTER TABLE devices ADD COLUMN group_name TEXT NOT NULL DEFAULT '';
+            CREATE INDEX idx_devices_group ON devices(group_name);
+            "#,
+        )
+        .map_err(|e| format!("миграция 2: {e}"))?;
     }
     conn.pragma_update(None, "user_version", CURRENT).map_err(|e| e.to_string())?;
     Ok(())

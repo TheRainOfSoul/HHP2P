@@ -3,6 +3,7 @@
 mod dahua_http;
 mod db;
 mod devices;
+mod discover;
 mod proxy;
 mod smartpss;
 mod status;
@@ -51,6 +52,8 @@ pub fn run() {
             devices::update_device,
             devices::delete_device,
             devices::export_devices,
+            devices::list_groups,
+            devices::discover_lan,
             status::status_all,
             tunnel::open_device,
             tunnel::open_device_web,

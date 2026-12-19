@@ -12,6 +12,7 @@ export type Device = {
   /** Внутренний memoize рабочего пути: 'easy4ip'/'amcrest' — родной DHP2P, 'dmss' — через sidecar. UI не показывает. */
   cloud: "easy4ip" | "amcrest" | "dmss";
   note: string;
+  group: string;
   created_at: number;
 };
 
@@ -23,6 +24,17 @@ export type DeviceInput = {
   login?: string;
   password: string;
   note?: string;
+  group?: string;
+};
+
+export type DiscoveredDevice = {
+  serial: string;
+  name: string;
+  model: string;
+  ip: string;
+  mac: string;
+  vendor: string;
+  http_port: number;
 };
 
 export type Status = { online: boolean | null; checked_at: number };
@@ -63,6 +75,8 @@ export const api = {
   configImport: (id: number, path: string) => invoke<string>("config_import", { id, path }),
   importSmartPss: (path: string) => invoke<ImportReport>("import_smartpss", { path }),
   exportDevices: (path: string) => invoke<number>("export_devices", { path }),
+  listGroups: () => invoke<string[]>("list_groups"),
+  discoverLan: () => invoke<DiscoveredDevice[]>("discover_lan"),
 };
 
 /** Подписка на изменения статуса. Возвращает функцию отписки. */

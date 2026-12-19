@@ -17,6 +17,8 @@
   let password = $state("");
   let showPwd = $state(false);
   let note = $state(d?.note ?? "");
+  let group = $state(d?.group ?? "");
+  let existingGroups = $state<string[]>([]);
   let error = $state("");
   let busy = $state(false);
   let testing = $state(false);
@@ -38,6 +40,7 @@
   // Подгрузить текущий пароль из БД — чтобы было видно и чтобы случайно не стереть.
   // На бэке update тоже защищён: пустое поле = «не менять». Это двойная страховка.
   onMount(async () => {
+    try { existingGroups = await api.listGroups(); } catch { /* пустой список — datalist без подсказок */ }
     if (d?.id) {
       try {
         const loaded = await api.devicePassword(d.id);
@@ -53,7 +56,7 @@
     busy = true;
     error = "";
     try {
-      const input: DeviceInput = { title, serial: serial.trim(), login, password, note };
+      const input: DeviceInput = { title, serial: serial.trim(), login, password, note, group: group.trim() };
       const saved = device ? await api.updateDevice(device.id, input) : await api.addDevice(input);
       onSaved(saved);
     } catch (e) {
@@ -87,6 +90,13 @@
         </div>
       </label>
     </div>
+
+    <label>Группа
+      <input bind:value={group} maxlength="40" list="existing-groups" placeholder="Напр.: Кафе, Склад, Офис — объединяет устройства в фильтре" />
+      <datalist id="existing-groups">
+        {#each existingGroups as g (g)}<option value={g}></option>{/each}
+      </datalist>
+    </label>
 
     <label>Заметка
       <input bind:value={note} maxlength="200" placeholder="Необязательно" />
