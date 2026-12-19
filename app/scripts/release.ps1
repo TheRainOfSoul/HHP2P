@@ -33,13 +33,17 @@ $appDir = Split-Path -Parent $here
 $confPath = Join-Path $appDir 'src-tauri\tauri.conf.json'
 $repo = "TheRainOfSoul/HHP2P"
 
+function Get-CurrentVersion {
+    $text = [IO.File]::ReadAllText($confPath)
+    return [regex]::Match($text, '"version"\s*:\s*"(\d+\.\d+\.\d+)"').Groups[1].Value
+}
+
 function Set-Version($newVersion) {
-    $conf = Get-Content -Raw -LiteralPath $confPath | ConvertFrom-Json
-    $old = $conf.version
+    $old = Get-CurrentVersion
     if ($newVersion -and $newVersion -ne $old) {
-        $conf.version = $newVersion
-        $json = $conf | ConvertTo-Json -Depth 20
-        [IO.File]::WriteAllText($confPath, $json, (New-Object System.Text.UTF8Encoding $false))
+        $text = [IO.File]::ReadAllText($confPath)
+        $text = [regex]::Replace($text, '"version"\s*:\s*"\d+\.\d+\.\d+"', '"version": "' + $newVersion + '"')
+        [IO.File]::WriteAllText($confPath, $text, (New-Object System.Text.UTF8Encoding $false))
         Write-Host "Версия: $old → $newVersion"
         return $newVersion
     }
@@ -59,8 +63,7 @@ function Invoke-Checked($label, $block) {
 }
 
 # Определяем версию (аргумент или bump patch)
-$conf = Get-Content -Raw -LiteralPath $confPath | ConvertFrom-Json
-$current = $conf.version
+$current = Get-CurrentVersion
 if (-not $Version) { $Version = Bump-Patch $current }
 Set-Version $Version | Out-Null
 

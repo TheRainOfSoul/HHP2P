@@ -13,7 +13,6 @@ export async function checkOnStart() {
   // Android/iOS: нет updater плагина (Google Play запрещает)
   try { if (platform() !== "windows" && platform() !== "linux" && platform() !== "macos") return; } catch { return; }
   // dev-сборка: не проверять
-  // @ts-expect-error vite инъектит
   if (import.meta.env.DEV) return;
   try {
     const { check } = await import("@tauri-apps/plugin-updater");
