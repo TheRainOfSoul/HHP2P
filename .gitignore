@@ -1,0 +1,41 @@
+target/
+node_modules/
+dist/
+build/
+.vite/
+.svelte-kit/
+/.cargo/
+
+# паспорт проекта — только локально, не в git
+CLAUDE.md
+
+# Tauri build
+app/src-tauri/target/
+app/src-tauri/gen/schemas/
+app/src-tauri/WixTools/
+
+# Android
+app/src-tauri/gen/android/.gradle/
+app/src-tauri/gen/android/app/build/
+app/src-tauri/gen/android/build/
+app/src-tauri/gen/android/local.properties
+app/src-tauri/gen/android/.idea/
+*.keystore
+*.jks
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Logs
+*.log
+hhp2p.log
+
+# Local
+.env
+.env.local
+CLAUDE.local.md
