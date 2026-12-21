@@ -96,7 +96,10 @@
 </main>
 
 <style>
-  main { padding: 12px; display: flex; flex-direction: column; gap: 10px; height: 100vh; box-sizing: border-box; }
+  main {
+    padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    display: flex; flex-direction: column; gap: 10px; height: 100vh; box-sizing: border-box;
+  }
   header { display: flex; align-items: center; gap: 12px; }
   h1 { margin: 0; font-size: 1.1rem; }
   .serial { font-family: ui-monospace, Consolas, monospace; color: var(--muted); font-size: .9rem; }

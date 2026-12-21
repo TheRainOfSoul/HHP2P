@@ -561,7 +561,13 @@
   .menu-items button.danger { color: var(--err); }
 
   @media (max-width: 640px) {
-    main { padding: 12px; }
+    /* iOS/Android: шапка не должна залезать за вырез/статус-бар */
+    main {
+      padding-top: max(12px, env(safe-area-inset-top));
+      padding-right: max(12px, env(safe-area-inset-right));
+      padding-bottom: max(12px, env(safe-area-inset-bottom));
+      padding-left: max(12px, env(safe-area-inset-left));
+    }
     header { flex-wrap: wrap; gap: 8px; }
     h1 { font-size: 1.2rem; }
     header :global(button) { padding: 6px 10px; font-size: .9rem; }
