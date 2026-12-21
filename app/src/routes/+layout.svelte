@@ -13,7 +13,9 @@
   <div class="update-banner">
     <span>Доступно обновление HHP2P {update.version}</span>
     <button onclick={installAndRestart} disabled={update.busy}>
-      {update.busy ? "Устанавливается…" : "Установить и перезапустить"}
+      {update.busy
+        ? (update.apk_url ? "Открываю…" : "Устанавливается…")
+        : (update.apk_url ? "Скачать APK" : "Установить и перезапустить")}
     </button>
   </div>
 {/if}
