@@ -139,6 +139,38 @@
   let discoverGroup = $state("");
   let discoverError = $state("");
 
+  // Одноразовое подключение: серийник+логин+пароль → отрицательный id в AdhocState → /viewer/<id>.
+  // Ничего не пишется в БД; при уходе из viewer креды стираются в close_device.
+  let adhocOpen = $state(false);
+  let adhocSerial = $state("");
+  let adhocLogin = $state("admin");
+  let adhocPassword = $state("");
+  let adhocShowPwd = $state(false);
+  let adhocBusy = $state(false);
+  let adhocError = $state("");
+
+  function openAdhoc() {
+    adhocSerial = "";
+    adhocLogin = "admin";
+    adhocPassword = "";
+    adhocError = "";
+    adhocOpen = true;
+  }
+  async function submitAdhoc(tab: "cams" | "web") {
+    if (adhocBusy) return;
+    adhocError = "";
+    adhocBusy = true;
+    try {
+      const h = await api.registerAdhoc({ serial: adhocSerial.trim(), login: adhocLogin.trim(), password: adhocPassword });
+      adhocOpen = false;
+      await goto(`/viewer/${h.id}?tab=${tab}`);
+    } catch (e) {
+      adhocError = String(e);
+    } finally {
+      adhocBusy = false;
+    }
+  }
+
   async function startDiscover() {
     if (discoverBusy) return;
     discoverOpen = true;
@@ -273,6 +305,7 @@
       </button>
       <button onclick={exportList} disabled={devices.length === 0} title="Сохранить список устройств в JSON (без паролей)">Экспорт списка</button>
     {/if}
+    <button onclick={openAdhoc} title="Подключиться один раз без сохранения (серийник, логин, пароль)">Быстрый вход</button>
     <button class="primary" onclick={openAdd}>+ Добавить устройство</button>
   </header>
 
@@ -354,6 +387,36 @@
 
 {#if showForm}
   <DeviceForm device={editing} onSaved={onSaved} onCancel={() => (showForm = false)} />
+{/if}
+
+{#if adhocOpen}
+  <div class="overlay" role="dialog" aria-modal="true">
+    <form class="card" onsubmit={(e) => { e.preventDefault(); submitAdhoc("cams"); }}>
+      <h2>Быстрый вход</h2>
+      <p class="muted small">Одноразовое подключение. Ничего не сохраняется — закрыл окно, креды стёрлись.</p>
+      <label>Серийный номер (P2P)
+        <!-- svelte-ignore a11y_autofocus -->
+        <input bind:value={adhocSerial} required maxlength="32" placeholder="4A05xxx..." autocapitalize="characters" autocomplete="off" autofocus />
+      </label>
+      <div class="adhoc-row">
+        <label style="flex:1">Логин
+          <input bind:value={adhocLogin} maxlength="32" autocomplete="off" />
+        </label>
+        <label style="flex:1">Пароль
+          <div class="adhoc-pwd">
+            <input type={adhocShowPwd ? "text" : "password"} bind:value={adhocPassword} maxlength="64" autocomplete="off" required />
+            <button type="button" class="eye" title={adhocShowPwd ? "Скрыть" : "Показать"} onclick={() => (adhocShowPwd = !adhocShowPwd)}>{adhocShowPwd ? "🙈" : "👁"}</button>
+          </div>
+        </label>
+      </div>
+      {#if adhocError}<p class="err">{adhocError}</p>{/if}
+      <div class="actions">
+        <button type="button" onclick={() => (adhocOpen = false)} disabled={adhocBusy}>Отмена</button>
+        <button type="button" onclick={() => submitAdhoc("web")} disabled={adhocBusy}>Веб</button>
+        <button type="submit" class="primary" disabled={adhocBusy}>{adhocBusy ? "Подключаюсь…" : "Камеры"}</button>
+      </div>
+    </form>
+  </div>
 {/if}
 
 {#if discoverOpen}
@@ -439,6 +502,11 @@
   .discover-list { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
   .discover-row { display: grid; grid-template-columns: auto 1fr 1fr 1fr; gap: 10px; align-items: center; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; cursor: pointer; }
   .discover-row:hover { background: var(--border); }
+  .adhoc-row { display: flex; gap: 10px; }
+  .adhoc-row label { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; color: var(--muted); }
+  .adhoc-pwd { display: flex; gap: 6px; align-items: center; }
+  .adhoc-pwd input { flex: 1; }
+  .eye { padding: 4px 8px; }
   table { width: 100%; border-collapse: collapse; }
   th, td { padding: 10px 8px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: middle; }
   th { font-size: .8rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }

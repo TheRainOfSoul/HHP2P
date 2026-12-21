@@ -129,10 +129,7 @@ async fn ensure(app: &AppHandle, id: i64) -> Result<(SocketAddr, SocketAddr, Str
     let tunnels = app.state::<Tunnels>();
     let gate = tunnels.gate(id);
     let _one = gate.lock().await;
-    let (serial, login, password, cloud, port) = {
-        let db = app.state::<Db>();
-        devices::credentials(&db, id)?
-    };
+    let (serial, login, password, cloud, port) = devices::credentials(app, id)?;
     if let Some((taddr, paddr)) = tunnels.alive(id).await {
         return Ok((taddr, paddr, login, password));
     }
@@ -152,12 +149,14 @@ async fn ensure(app: &AppHandle, id: i64) -> Result<(SocketAddr, SocketAddr, Str
         None if cloud == "dmss" => ProfileChoice::Dmss,
         None => ProfileChoice::SmartPss,
     };
-    if let Some(d) = detected {
-        let want = if d.profile.name == dh_profile::DMSS.name { "dmss" } else { "easy4ip" };
-        if want != cloud {
-            let db = app.state::<Db>();
-            if let Err(e) = db::with(&db, |c| c.execute("UPDATE devices SET cloud=? WHERE id=?", params![want, id]).map(|_| ())) {
-                eprintln!("[tunnel {id}] не удалось запомнить cloud={want}: {e}");
+    if id >= 0 {
+        if let Some(d) = &detected {
+            let want = if d.profile.name == dh_profile::DMSS.name { "dmss" } else { "easy4ip" };
+            if want != cloud {
+                let db = app.state::<Db>();
+                if let Err(e) = db::with(&db, |c| c.execute("UPDATE devices SET cloud=? WHERE id=?", params![want, id]).map(|_| ())) {
+                    eprintln!("[tunnel {id}] не удалось запомнить cloud={want}: {e}");
+                }
             }
         }
     }
@@ -217,8 +216,7 @@ pub async fn open_device(app: AppHandle, id: i64) -> Result<DeviceLink, String> 
     // Предпроверка пустых учётных данных — отдельный короткий SELECT, чтобы не тратить 45 с
     // на туннель, когда очевидно нечем авторизоваться.
     {
-        let db = app.state::<Db>();
-        let (_s, l, p, _c, _port) = devices::credentials(&db, id)?;
+        let (_s, l, p, _c, _port) = devices::credentials(&app, id)?;
         if l.trim().is_empty() {
             return Err("У устройства не задан логин. Нажмите «Изменить» и введите учётные данные.".into());
         }
@@ -248,13 +246,16 @@ pub async fn open_device(app: AppHandle, id: i64) -> Result<DeviceLink, String> 
 #[tauri::command]
 pub async fn close_device(app: AppHandle, id: i64) {
     close_one(&app, id).await;
+    if id < 0 {
+        let st = app.state::<crate::adhoc::AdhocState>();
+        crate::adhoc::drop_entry(&st, id);
+    }
 }
 
 /// Пароль устройства — для того, чтобы передать в H5-плеер в веб-страницу (невидим снаружи приложения).
 #[tauri::command]
 pub fn device_password(app: AppHandle, id: i64) -> Result<String, String> {
-    let db = app.state::<Db>();
-    let (_s, _l, p, _c, _port) = devices::credentials(&db, id)?;
+    let (_s, _l, p, _c, _port) = devices::credentials(&app, id)?;
     Ok(p)
 }
 
@@ -262,10 +263,7 @@ pub fn device_password(app: AppHandle, id: i64) -> Result<String, String> {
 /// Не меняет состояние туннелей — всегда закрывает временные.
 #[tauri::command]
 pub async fn test_device(app: AppHandle, id: i64) -> Result<String, String> {
-    let (serial, login, password, cloud_s, port) = {
-        let db = app.state::<Db>();
-        devices::credentials(&db, id)?
-    };
+    let (serial, login, password, cloud_s, port) = devices::credentials(&app, id)?;
     let serial = serial.trim().to_string();
     if serial.is_empty() { return Err("не задан серийный номер".into()); }
     if login.trim().is_empty() { return Err("не задан логин".into()); }

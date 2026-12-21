@@ -199,8 +199,16 @@ pub fn list_for_status(db: &Db) -> Result<Vec<(i64, String, String)>, String> {
 /// или пробел, и тогда MD5-ключ авторизации Dahua не сходится.
 /// Возвращает (serial, login, password, cloud, port). Port — в `u16` для прямой
 /// передачи в `dahua_p2p::open_with_profile`; значения из БД уже провалидированы в `validate`.
-pub fn credentials(db: &Db, id: i64) -> Result<(String, String, String, String, u16), String> {
-    db::with(db, |c| {
+/// id < 0 = одноразовое подключение из `AdhocState` (БД не трогаем).
+pub fn credentials(app: &tauri::AppHandle, id: i64) -> Result<(String, String, String, String, u16), String> {
+    use tauri::Manager;
+    if id < 0 {
+        let st = app.state::<crate::adhoc::AdhocState>();
+        return crate::adhoc::credentials(&st, id)
+            .ok_or_else(|| "одноразовое подключение истекло, подключитесь заново".into());
+    }
+    let db = app.state::<Db>();
+    db::with(&db, |c| {
         c.query_row(
             "SELECT serial, login, password, cloud, port FROM devices WHERE id=?",
             params![id],

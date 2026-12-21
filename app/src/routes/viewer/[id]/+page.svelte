@@ -20,9 +20,15 @@
     loading = true;
     error = "";
     try {
-      const list = await api.listDevices();
-      device = list.find((d) => d.id === forId) ?? null;
-      if (!device) throw new Error("устройство не найдено");
+      if (forId < 0) {
+        // Одноразовое подключение — метаданные из AdhocState, в listDevices его нет.
+        const [title, serial] = await api.adhocMeta(forId);
+        device = { id: forId, title, serial, host: "", port: 0, login: "", cloud: "easy4ip", note: "", group: "", created_at: 0 };
+      } else {
+        const list = await api.listDevices();
+        device = list.find((d) => d.id === forId) ?? null;
+        if (!device) throw new Error("устройство не найдено");
+      }
       [link, password] = await Promise.all([api.openDevice(forId), api.devicePassword(forId)]);
     } catch (e) {
       error = String(e);

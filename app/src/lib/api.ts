@@ -60,6 +60,9 @@ export type DeviceLink = { address: string; web_address: string; login: string; 
 
 export type ImportReport = { created: string[]; updated: string[]; skipped: number; errors: string[] };
 
+export type AdhocInput = { serial: string; login?: string; password: string; port?: number };
+export type AdhocHandle = { id: number; title: string; serial: string };
+
 export const api = {
   listDevices: () => invoke<Device[]>("list_devices"),
   addDevice: (input: DeviceInput) => invoke<Device>("add_device", { input }),
@@ -77,6 +80,8 @@ export const api = {
   exportDevices: (path: string) => invoke<number>("export_devices", { path }),
   listGroups: () => invoke<string[]>("list_groups"),
   discoverLan: () => invoke<DiscoveredDevice[]>("discover_lan"),
+  registerAdhoc: (input: AdhocInput) => invoke<AdhocHandle>("register_adhoc", { input }),
+  adhocMeta: (id: number) => invoke<[string, string]>("adhoc_meta", { id }),
 };
 
 /** Подписка на изменения статуса. Возвращает функцию отписки. */

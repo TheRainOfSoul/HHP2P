@@ -1,5 +1,6 @@
 //! HHP2P — лёгкий клиент устройств Dahua по P2P.
 
+mod adhoc;
 mod dahua_http;
 mod db;
 mod devices;
@@ -30,6 +31,7 @@ pub fn run() {
         .plugin(tauri_plugin_os::init())
         .manage(status::Statuses::default())
         .manage(tunnel::Tunnels::default())
+        .manage(adhoc::AdhocState::default())
         .setup(|app| {
             let handle = app.handle();
             let dbh = db::Db::open(handle)?;
@@ -63,6 +65,8 @@ pub fn run() {
             tunnel::config_export,
             tunnel::config_import,
             smartpss::import_smartpss,
+            adhoc::register_adhoc,
+            adhoc::adhoc_meta,
         ])
         .run(tauri::generate_context!())
         .expect("ошибка запуска приложения");
