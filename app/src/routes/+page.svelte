@@ -391,7 +391,7 @@
 
 {#if adhocOpen}
   <div class="overlay" role="dialog" aria-modal="true">
-    <form class="card" onsubmit={(e) => { e.preventDefault(); submitAdhoc("cams"); }}>
+    <form class="card" onsubmit={(e) => { e.preventDefault(); submitAdhoc("web"); }}>
       <h2>Быстрый вход</h2>
       <p class="muted small">Одноразовое подключение. Ничего не сохраняется — закрыл окно, креды стёрлись.</p>
       <label>Серийный номер (P2P)
@@ -412,8 +412,8 @@
       {#if adhocError}<p class="err">{adhocError}</p>{/if}
       <div class="actions">
         <button type="button" onclick={() => (adhocOpen = false)} disabled={adhocBusy}>Отмена</button>
-        <button type="button" onclick={() => submitAdhoc("web")} disabled={adhocBusy}>Веб</button>
-        <button type="submit" class="primary" disabled={adhocBusy}>{adhocBusy ? "Подключаюсь…" : "Камеры"}</button>
+        <button type="button" onclick={() => submitAdhoc("cams")} disabled={adhocBusy}>Камеры</button>
+        <button type="submit" class="primary" disabled={adhocBusy}>{adhocBusy ? "Подключаюсь…" : "Веб"}</button>
       </div>
     </form>
   </div>
