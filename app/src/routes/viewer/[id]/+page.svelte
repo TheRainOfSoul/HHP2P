@@ -110,4 +110,12 @@
   .muted { color: var(--muted); }
   .err { color: var(--err); }
   .center { text-align: center; padding: 30px; }
+
+  @media (max-width: 640px) {
+    header { gap: 8px; }
+    header :global(button) { padding: 10px 14px; font-size: .95rem; min-height: 44px; }
+    h1 { font-size: 1rem; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .serial { display: none; }
+    .center :global(button) { padding: 12px 18px; font-size: 1rem; min-height: 48px; }
+  }
 </style>

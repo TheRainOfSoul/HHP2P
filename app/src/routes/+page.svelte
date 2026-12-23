@@ -305,8 +305,8 @@
       </button>
       <button onclick={exportList} disabled={devices.length === 0} title="Сохранить список устройств в JSON (без паролей)">Экспорт списка</button>
     {/if}
-    <button onclick={openAdhoc} title="Подключиться один раз без сохранения (серийник, логин, пароль)">Быстрый вход</button>
-    <button class="primary" onclick={openAdd}>+ Добавить устройство</button>
+    <button onclick={openAdd}>+ Добавить устройство</button>
+    <button class="primary" onclick={openAdhoc} title="Подключиться один раз без сохранения (серийник, логин, пароль)">Быстрый вход</button>
   </header>
 
   {#if loading}
@@ -570,7 +570,9 @@
     }
     header { flex-wrap: wrap; gap: 8px; }
     h1 { font-size: 1.2rem; }
-    header :global(button) { padding: 6px 10px; font-size: .9rem; }
+    header :global(button) { padding: 10px 14px; font-size: .95rem; min-height: 44px; }
+    /* Основные CTA занимают всю ширину — палец легко попадает */
+    header :global(button.primary) { flex: 1 1 100%; order: 10; font-size: 1rem; }
 
     /* Карточки вместо таблицы */
     table, tbody, tr, td { display: block; width: 100%; }
@@ -578,32 +580,41 @@
     tr {
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 10px 12px;
-      margin-bottom: 10px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
       background: var(--card);
     }
     td { border: 0; padding: 4px 0; }
     td:first-child { display: inline-block; width: auto; padding-right: 8px; vertical-align: middle; }
     td:nth-child(2) { display: inline-block; width: calc(100% - 24px); vertical-align: middle; }
     .mono { font-size: .85rem; word-break: break-all; color: var(--muted); }
-    .pwd { display: flex; align-items: center; gap: 4px; margin-top: 6px; }
-    .pwd-value { flex: 1; min-width: 0; }
+    .pwd { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+    .pwd-value { flex: 1; min-width: 0; padding: 10px 12px; font-size: .95rem; min-height: 44px; }
+    .pwd .eye { padding: 10px 14px; min-height: 44px; min-width: 44px; margin-left: 0; font-size: 1.1rem; }
     .actions {
       justify-content: flex-start;
       flex-wrap: wrap;
-      gap: 6px;
-      margin-top: 8px;
+      gap: 8px;
+      margin-top: 10px;
     }
     .actions > :global(button.primary),
     .actions > :global(button:not(.menu-btn):not(.danger)) {
-      flex: 1 1 calc(50% - 3px);
-      padding: 8px 10px;
-      font-size: .9rem;
+      flex: 1 1 calc(50% - 4px);
+      padding: 12px 10px;
+      font-size: 1rem;
+      min-height: 48px;
       min-width: 0;
     }
     .menu { flex: 0 0 auto; margin-left: auto; }
-    .menu-btn { padding: 8px 14px; }
-    .toolbar { gap: 6px; }
-    .seg button { padding: 6px 10px; }
+    .menu-btn { padding: 12px 18px; min-height: 48px; font-size: 1.2rem; }
+    .menu-items button { padding: 12px 14px; font-size: .95rem; min-height: 44px; }
+    .toolbar { gap: 8px; }
+    .search { padding: 10px 12px; font-size: 1rem; min-height: 44px; }
+    .seg button { padding: 10px 14px; font-size: .9rem; min-height: 40px; }
+    .group-select { padding: 10px 12px; font-size: .95rem; min-height: 44px; }
+
+    /* Модалки: кнопки «Быстрого входа» и т.п. — удобнее пальцем */
+    .card .actions > :global(button) { min-height: 48px; padding: 12px 16px; font-size: 1rem; }
+    .adhoc-pwd .eye { min-height: 44px; min-width: 44px; padding: 10px 12px; }
   }
 </style>

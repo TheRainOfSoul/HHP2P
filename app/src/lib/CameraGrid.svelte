@@ -209,4 +209,10 @@
     pointer-events: none;
   }
   .status { color: #fff; font-size: .9rem; z-index: 1; }
+
+  @media (max-width: 640px) {
+    .bar { gap: 6px; }
+    .bar :global(button) { padding: 10px 14px; font-size: .95rem; min-height: 44px; min-width: 44px; }
+    .seg button { padding: 10px 14px; min-height: 44px; min-width: 44px; font-size: .95rem; }
+  }
 </style>
