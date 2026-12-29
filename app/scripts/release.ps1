@@ -110,7 +110,9 @@ try {
     # Только aarch64 (99% телефонов) и без AAB — срезает ~65% времени Android-сборки.
     $apkPath = $null
     if ($Android) {
-        Invoke-Checked 'Android: tauri android build --apk --target aarch64' { npm run tauri -- android build --apk --target aarch64 }
+        # npx, а не `npm run tauri --`: npm >=10 парсит `--apk`/`--target` как свои config-флаги
+        # и съедает их до скрипта; npx передаёт аргументы в tauri без изменений.
+        Invoke-Checked 'Android: tauri android build --apk --target aarch64' { npx tauri android build --apk --target aarch64 }
         # Tauri 2 c upstream keystore собирает подписанный `app-universal-release.apk`;
         # без keystore остаётся `app-universal-release-unsigned.apk`. Берём любой.
         $apkDir = Join-Path $appDir "src-tauri\gen\android\app\build\outputs\apk"
