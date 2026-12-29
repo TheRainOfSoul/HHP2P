@@ -106,12 +106,17 @@ try {
     $latestPath = Join-Path $env:TEMP "latest.json"
     [IO.File]::WriteAllText($latestPath, $latest, (New-Object System.Text.UTF8Encoding $false))
 
-    # APK — опционально, только если явно попросили; не идёт через updater
+    # APK — опционально, только если явно попросили; не идёт через updater.
+    # Только aarch64 (99% телефонов) и без AAB — срезает ~65% времени Android-сборки.
     $apkPath = $null
     if ($Android) {
-        Invoke-Checked 'Android: tauri android build --apk' { npm run tauri android build -- --apk }
+        Invoke-Checked 'Android: tauri android build --apk --target aarch64' { npm run tauri -- android build --apk --target aarch64 }
         $apk = Join-Path $appDir "src-tauri\gen\android\app\build\outputs\apk\universal\release\app-universal-release-unsigned.apk"
-        if (Test-Path $apk) {
+        if (-not (Test-Path $apk)) {
+            # Иной путь в зависимости от флагов split; ищем первый подходящий unsigned APK.
+            $apk = Get-ChildItem -Path (Join-Path $appDir "src-tauri\gen\android\app\build\outputs\apk") -Recurse -Filter "*unsigned.apk" | Select-Object -First 1 -ExpandProperty FullName
+        }
+        if ($apk -and (Test-Path $apk)) {
             $apkPath = Join-Path $env:TEMP "HHP2P-${Version}.apk"
             Copy-Item $apk $apkPath -Force
         }
