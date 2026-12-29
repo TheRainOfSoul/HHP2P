@@ -111,11 +111,11 @@ try {
     $apkPath = $null
     if ($Android) {
         Invoke-Checked 'Android: tauri android build --apk --target aarch64' { npm run tauri -- android build --apk --target aarch64 }
-        $apk = Join-Path $appDir "src-tauri\gen\android\app\build\outputs\apk\universal\release\app-universal-release-unsigned.apk"
-        if (-not (Test-Path $apk)) {
-            # Иной путь в зависимости от флагов split; ищем первый подходящий unsigned APK.
-            $apk = Get-ChildItem -Path (Join-Path $appDir "src-tauri\gen\android\app\build\outputs\apk") -Recurse -Filter "*unsigned.apk" | Select-Object -First 1 -ExpandProperty FullName
-        }
+        # Tauri 2 c upstream keystore собирает подписанный `app-universal-release.apk`;
+        # без keystore остаётся `app-universal-release-unsigned.apk`. Берём любой.
+        $apkDir = Join-Path $appDir "src-tauri\gen\android\app\build\outputs\apk"
+        $apk = Get-ChildItem -Path $apkDir -Recurse -Filter "*release*.apk" -ErrorAction SilentlyContinue |
+            Sort-Object LastWriteTime -Descending | Select-Object -First 1 -ExpandProperty FullName
         if ($apk -and (Test-Path $apk)) {
             $apkPath = Join-Path $env:TEMP "HHP2P-${Version}.apk"
             Copy-Item $apk $apkPath -Force
