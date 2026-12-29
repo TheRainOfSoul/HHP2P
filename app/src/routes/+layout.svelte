@@ -6,6 +6,7 @@
   import { initTheme } from "$lib/theme.svelte";
   import { update, checkOnStart, installAndRestart } from "$lib/updater.svelte";
   import { tabs, closeTab } from "$lib/openTabs.svelte";
+  import ViewerPane from "$lib/ViewerPane.svelte";
   let { children } = $props();
 
   const activeId = $derived.by(() => {
@@ -39,9 +40,8 @@
   <nav class="tabs">
     <button class="home" onclick={() => goto("/")} title="Список устройств" class:on={activeId === null}>⌂</button>
     {#each tabs.list as t (t.id)}
-      <button class="tab" class:on={activeId === t.id} onclick={() => gotoTab(t)} title="{t.title} — {t.tab === 'web' ? 'Веб' : 'Камеры'}">
-        <span class="label">{t.title}</span>
-        <span class="kind">{t.tab === "web" ? "веб" : "кам"}</span>
+      <button class="tab" class:on={activeId === t.id} onclick={() => gotoTab(t)} title="{t.id < 0 ? t.serial : t.title} — {t.tab === 'web' ? 'Веб' : 'Камеры'}">
+        <span class="label">{t.id < 0 ? t.serial : t.title}</span>
         <span
           class="x"
           role="button"
@@ -55,7 +55,17 @@
   </nav>
 {/if}
 
-{@render children()}
+<!-- Главная рендерится через children при пути `/`; для путей /viewer/[id] children пустой. -->
+<div class="route" class:hidden={activeId !== null}>
+  {@render children()}
+</div>
+
+<!-- Открытые панели не размонтируются — iframe и CameraGrid переживают переключение вкладок. -->
+{#each tabs.list as t (t.id)}
+  <div class="pane" class:hidden={activeId !== t.id}>
+    <ViewerPane {t} />
+  </div>
+{/each}
 
 {#if update.version}
   <div class="update-banner">
@@ -107,8 +117,7 @@
     font-size: .9rem;
   }
   .tab.on { background: var(--card); color: var(--fg); }
-  .tab .label { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .tab .kind { font-size: .72rem; opacity: .65; text-transform: uppercase; }
+  .tab .label { max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tab .x {
     padding: 2px 6px;
     border-radius: 4px;
@@ -116,6 +125,10 @@
     user-select: none;
   }
   .tab .x:hover { background: var(--err); color: #fff; }
+
+  .route, .pane { height: calc(100vh - var(--tabs-h, 0px)); }
+  .pane { display: flex; flex-direction: column; height: 100vh; }
+  .hidden { display: none !important; }
 
   @media (max-width: 640px) {
     .tabs { padding-top: max(6px, env(safe-area-inset-top)); }
