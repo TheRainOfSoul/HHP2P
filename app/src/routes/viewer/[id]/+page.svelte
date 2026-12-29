@@ -1,10 +1,10 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
   import { page } from "$app/state";
-  import { onDestroy } from "svelte";
   import { open as shellOpen } from "@tauri-apps/plugin-shell";
   import { api, platform, type Device, type DeviceLink } from "$lib/api";
   import CameraGrid from "$lib/CameraGrid.svelte";
+  import { upsertTab, closeTab, tabs } from "$lib/openTabs.svelte";
 
   const id = $derived(Number(page.params.id));
 
@@ -30,6 +30,8 @@
         if (!device) throw new Error("устройство не найдено");
       }
       [link, password] = await Promise.all([api.openDevice(forId), api.devicePassword(forId)]);
+      // Регистрируем открытую вкладку — туннель переживёт переходы «Назад».
+      upsertTab({ id: forId, title: device.title, serial: device.serial, tab });
     } catch (e) {
       error = String(e);
     } finally {
@@ -38,21 +40,29 @@
   }
 
   // Переподключение при смене id (SvelteKit может реюзать компонент между /viewer/1 и /viewer/2).
-  // Старый туннель закрываем до открытия нового, и при уходе со страницы.
+  // Старый туннель НЕ закрываем — он остаётся открытой вкладкой до явного «✕».
   let active = $state<number | null>(null);
   $effect(() => {
     const next = id;
     if (active === next) return;
-    const prev = active;
     active = next;
-    (async () => {
-      if (prev !== null) { try { await api.closeDevice(prev); } catch { /* ignore */ } }
-      if (next) await connect(next);
-    })();
+    if (next) { connect(next); }
   });
-  onDestroy(() => {
-    if (active !== null) api.closeDevice(active).catch(() => {});
+  // Если устройство уже есть в открытых вкладках и tab поменялся — обновим запись.
+  $effect(() => {
+    if (!device || loading || error) return;
+    upsertTab({ id, title: device.title, serial: device.serial, tab });
   });
+
+  async function closeAndBack() {
+    const current = id;
+    const idx = tabs.list.findIndex((t) => t.id === current);
+    await closeTab(current);
+    const rest = tabs.list;
+    if (rest.length === 0) { goto("/"); return; }
+    const next = rest[Math.min(idx, rest.length - 1)];
+    goto(`/viewer/${next.id}?tab=${next.tab}`);
+  }
 
   async function openExternal() {
     if (!link) return;
@@ -64,13 +74,14 @@
 
 <main>
   <header>
-    <button onclick={() => goto("/")}>← Назад</button>
+    <button onclick={() => goto("/")} title="К списку устройств (туннель остаётся открытым)">← Назад</button>
     <h1>{device?.title ?? "Устройство"}</h1>
     <span class="serial">{device?.serial ?? ""}</span>
     <span class="grow"></span>
     {#if !platform.mobile && link && tab === "web"}
       <button onclick={openExternal} title="Открыть веб-интерфейс в системном браузере">В браузере</button>
     {/if}
+    <button class="close" onclick={closeAndBack} title="Закрыть соединение и вкладку">✕</button>
   </header>
 
   {#if loading}
@@ -111,11 +122,15 @@
   .err { color: var(--err); }
   .center { text-align: center; padding: 30px; }
 
+  .close { background: var(--err); color: #fff; }
+  .close:hover { opacity: .85; }
+
   @media (max-width: 640px) {
     header { gap: 8px; }
     header :global(button) { padding: 10px 14px; font-size: .95rem; min-height: 44px; }
     h1 { font-size: 1rem; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .serial { display: none; }
+    .close { min-width: 44px; padding: 10px 14px; font-size: 1.1rem; }
     .center :global(button) { padding: 12px 18px; font-size: 1rem; min-height: 48px; }
   }
 </style>
